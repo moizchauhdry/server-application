@@ -24,6 +24,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
+import utils.transport
+import utils.session
 SHA_RE = re.compile(r'[0-9a-f]{40}')
 
 
