@@ -1,0 +1,27 @@
+# Public HTTPS entry point. Caddy obtains and renews the certificate for {$DOMAIN} automatically.
+# The Cattr container runs its own Caddy on :8080; it trusts this proxy (private network) and takes
+# the client address and https scheme from the X-Forwarded-* headers set here.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Screenshots and attachments; matches the limit of the Cattr container.
+	request_body {
+		max_size 512MiB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy app:8080 {
+		transport http {
+			read_timeout 300s
+			write_timeout 300s
+		}
+	}
+}

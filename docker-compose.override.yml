@@ -1,0 +1,12 @@
+# Local overrides for running on an Apple Silicon Mac.
+services:
+  app:
+    # The Dockerfile pins amd64-only binaries (see mise.container.toml).
+    platform: linux/amd64
+
+  db:
+    # Percona 8.0 is only published for amd64.
+    platform: linux/amd64
+    # Host port 3306 is already used by a local MySQL server.
+    ports: !override
+      - '127.0.0.1:3307:3306'

@@ -23,6 +23,8 @@ RUN groupadd --gid 10000 cattr \
         --home-dir /opt/cattr \
         cattr \
     && install -d -o 10000 -g 10000 \
+        /opt/cattr/.cache \
+        /opt/cattr/.cache/mise \
         /opt/cattr/app \
         /opt/cattr/artifacts/bin
 

@@ -1,0 +1,88 @@
+# Production deployment of Cattr on a single server with Docker Compose.
+#
+#   app    - Cattr (web, API, queue worker, websockets, scheduler). The image cattr-server:local is
+#            built on your computer by deploy/deploy.sh and loaded on the server; it is never pulled.
+#            Published on 127.0.0.1:${APP_PORT} only, for the HTTPS proxy on the same server.
+#   db     - MySQL 8.4, reachable only inside the Compose network
+#   caddy  - optional HTTPS proxy for servers without Nginx (COMPOSE_PROFILES=caddy in deploy/.env).
+#            With PROXY=nginx the server's own Nginx proxies to the app instead (deploy/nginx/).
+#
+# Settings and secrets are read from deploy/.env, created by deploy/server-setup.sh.
+# See deploy/README.md.
+name: cattr-prod
+
+services:
+  app:
+    image: cattr-server:local
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      CATTR_RESTART_POLICY: restart
+    volumes:
+      - storage:/opt/cattr/app/storage
+    ports:
+      # Loopback only: Docker would otherwise publish the port past the server's firewall.
+      - '127.0.0.1:${APP_PORT:-8080}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/status']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+  db:
+    image: docker.io/library/mysql:8.4.13
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root --password="$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    logging: *logging
+
+  caddy:
+    image: docker.io/library/caddy:2.11
+    profiles: ['caddy']
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  storage: {}
+  database: {}
+  caddy_data: {}
+  caddy_config: {}
