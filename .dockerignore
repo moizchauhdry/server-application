@@ -71,3 +71,6 @@ erd.svg
 
 /mise.lint.toml
 /mise.lint.lock
+
+# Deployment scripts and the server secrets in deploy/.env are not part of the image
+/deploy

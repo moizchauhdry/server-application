@@ -8,7 +8,6 @@
 /vendor
 /.idea
 /.vagrant
-.env
 .env.testing
 *.log
 *.zip
@@ -77,3 +76,4 @@ erd.svg
 /mise.local.lock
 
 .claude
+config.bat
